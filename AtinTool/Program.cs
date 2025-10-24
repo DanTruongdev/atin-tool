@@ -5,6 +5,10 @@ namespace AtinTool
 {
     internal class Program
     {
+        // Global variables to store class information
+        private static string? _globalClassPath = null;
+        private static CSharpFileParser.ClassInfo? _globalClassInfo = null;
+
         static void Main(string[] args)
         {
             Console.Clear();
@@ -37,6 +41,13 @@ namespace AtinTool
             // Handle function number commands
             if (int.TryParse(command, out int functionNumber))
             {
+                // Setup global class path for command line mode
+                if (!SetupGlobalClassPath())
+                {
+                    Console.WriteLine("Không thể tiếp tục mà không có class path hợp lệ.");
+                    return;
+                }
+
                 ExecuteFunction(functionNumber.ToString());
             }
             else
@@ -62,6 +73,13 @@ namespace AtinTool
             Console.WriteLine("  atin 3  - Tạo AutoMapper Profile từ C# Class");
             Console.WriteLine("  atin 4  - Tạo Service từ C# Class");
             Console.WriteLine("  atin 5  - Tạo Controller từ C# Class");
+            Console.WriteLine("  atin 6  - 🚀 Tạo tất cả (chức năng 1-5 cùng lúc)");
+            Console.WriteLine();
+            Console.WriteLine("Interactive Mode:");
+            Console.WriteLine("  Trong interactive mode, bạn có thể:");
+            Console.WriteLine("  - Nhập C để thay đổi class path bất kỳ lúc nào");
+            Console.WriteLine("  - Xem thông tin class hiện tại trên menu");
+            Console.WriteLine("  - Sử dụng một class cho tất cả các chức năng");
             Console.WriteLine();
             Console.WriteLine("Ví dụ:");
             Console.WriteLine("  atin 1               - Chạy chức năng tạo CREATE TABLE");
@@ -70,6 +88,13 @@ namespace AtinTool
 
         static void RunInteractiveMode()
         {
+            // Nhập class path lần đầu tiên
+            if (!SetupGlobalClassPath())
+            {
+                Console.WriteLine("Không thể tiếp tục mà không có class path hợp lệ.");
+                return;
+            }
+
             bool continueRunning = true;
             while (continueRunning)
             {
@@ -82,6 +107,10 @@ namespace AtinTool
                     continueRunning = false;
                     Console.WriteLine("Cảm ơn bạn đã sử dụng ATIN TOOL!");
                 }
+                else if (choice == "c" || choice == "C")
+                {
+                    ChangeClassPath();
+                }
                 else
                 {
                     ExecuteFunction(choice);
@@ -93,6 +122,123 @@ namespace AtinTool
                         Console.ReadKey();
                         Console.Clear();
                     }
+                }
+            }
+        }
+
+        static bool SetupGlobalClassPath()
+        {
+            Console.Clear();
+            Console.WriteLine("=== THIẾT LẬP CLASS SOURCE ===");
+            Console.WriteLine();
+            Console.WriteLine("Nhập đường dẫn đến file C# chứa class sẽ được sử dụng cho tất cả chức năng:");
+            Console.WriteLine("Ví dụ: C:\\MyProject\\Models\\User.cs");
+            Console.WriteLine();
+
+            return ProcessClassPathInput();
+        }
+
+        static void ChangeClassPath()
+        {
+            Console.Clear();
+            Console.WriteLine("=== THAY ĐỔI CLASS SOURCE ===");
+            Console.WriteLine();
+
+            if (_globalClassInfo != null)
+            {
+                Console.WriteLine("📋 THÔNG TIN CLASS HIỆN TẠI:");
+                Console.WriteLine($"📁 File: {Path.GetFileName(_globalClassPath ?? "")}");
+                Console.WriteLine($"🏷️  Class: {_globalClassInfo.Name}");
+                Console.WriteLine($"📦 Namespace: {_globalClassInfo.Namespace}");
+                Console.WriteLine($"🔢 Properties: {_globalClassInfo.Properties.Count}");
+                Console.WriteLine();
+            }
+
+            Console.WriteLine("Nhập đường dẫn đến file C# mới:");
+            Console.WriteLine("Ví dụ: C:\\MyProject\\Models\\Product.cs");
+            Console.WriteLine();
+
+            if (ProcessClassPathInput())
+            {
+                Console.WriteLine("✅ Đã thay đổi class thành công!");
+            }
+            else
+            {
+                Console.WriteLine("❌ Giữ nguyên class cũ.");
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("Nhấn phím bất kỳ để tiếp tục...");
+            Console.ReadKey();
+            Console.Clear();
+        }
+
+        static bool ProcessClassPathInput()
+        {
+            while (true)
+            {
+                Console.Write("Đường dẫn file C#: ");
+                string? inputPath = Console.ReadLine();
+                if (string.IsNullOrEmpty(inputPath))
+                {
+                    Console.WriteLine("❌ Đường dẫn không được để trống!");
+                    continue;
+                }
+
+                if (!File.Exists(inputPath))
+                {
+                    Console.WriteLine("❌ File không tồn tại!");
+                    Console.Write("Thử lại? (y/n): ");
+                    if (Console.ReadLine()?.ToLower() != "y")
+                        return false;
+                    continue;
+                }
+
+                if (!inputPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("❌ File phải có extension .cs!");
+                    continue;
+                }
+
+                // Parse class from file
+                try
+                {
+                    var classInfo = CSharpFileParser.ParseClassFromFile(inputPath);
+                    if (classInfo == null)
+                    {
+                        Console.WriteLine("❌ Không thể phân tích class từ file này!");
+                        Console.Write("Thử lại? (y/n): ");
+                        if (Console.ReadLine()?.ToLower() != "y")
+                            return false;
+                        continue;
+                    }
+
+                    // Lưu thông tin global
+                    _globalClassPath = inputPath;
+                    _globalClassInfo = classInfo;
+
+                    Console.WriteLine();
+                    Console.WriteLine("✅ THIẾT LẬP THÀNH CÔNG!");
+                    Console.WriteLine($"📁 File: {Path.GetFileName(inputPath)}");
+                    Console.WriteLine($"🏷️  Class: {classInfo.Name}");
+                    Console.WriteLine($"📦 Namespace: {classInfo.Namespace}");
+                    Console.WriteLine($"🔢 Properties: {classInfo.Properties.Count}");
+                    Console.WriteLine();
+                    Console.WriteLine("Class này sẽ được sử dụng cho tất cả chức năng từ 1-5.");
+
+                    Console.WriteLine();
+                    Console.WriteLine("Nhấn phím bất kỳ để tiếp tục...");
+                    Console.ReadKey();
+                    Console.Clear();
+
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"❌ Lỗi khi đọc file: {ex.Message}");
+                    Console.Write("Thử lại? (y/n): ");
+                    if (Console.ReadLine()?.ToLower() != "y")
+                        return false;
                 }
             }
         }
@@ -116,6 +262,9 @@ namespace AtinTool
                 case "5":
                     GenerateController();
                     break;
+                case "6":
+                    GenerateAllInOne();
+                    break;
                 default:
                     Console.WriteLine("Lựa chọn không hợp lệ. Vui lòng thử lại.");
                     break;
@@ -124,6 +273,25 @@ namespace AtinTool
 
         static void DisplayMenu()
         {
+            // Hiển thị thông tin class hiện tại
+            if (_globalClassInfo != null)
+            {
+                string className = TruncateString(_globalClassInfo.Name, 30);
+                string fileName = TruncateString(Path.GetFileName(_globalClassPath ?? ""), 31);
+                string namespaceName = TruncateString(_globalClassInfo.Namespace, 25);
+                string propCount = _globalClassInfo.Properties.Count.ToString();
+
+                Console.WriteLine("┌─────────────────────────────────────────────┐");
+                Console.WriteLine("│              CLASS HIỆN TẠI                 │");
+                Console.WriteLine("├─────────────────────────────────────────────┤");
+                Console.WriteLine($"│ 📁 Class: {className.PadRight(30)} │");
+                Console.WriteLine($"│ 📂 File: {fileName.PadRight(31)} │");
+                Console.WriteLine($"│ 📦 Namespace: {namespaceName.PadRight(25)} │");
+                Console.WriteLine($"│ 🔢 Properties: {propCount.PadRight(24)} │");
+                Console.WriteLine("└─────────────────────────────────────────────┘");
+                Console.WriteLine();
+            }
+
             Console.WriteLine("┌─────────────────────────────────────────────┐");
             Console.WriteLine("│              MENU CHỨC NĂNG                 │");
             Console.WriteLine("├─────────────────────────────────────────────┤");
@@ -132,11 +300,25 @@ namespace AtinTool
             Console.WriteLine("│ 3. Tạo AutoMapper Profile từ C# Class       │");
             Console.WriteLine("│ 4. Tạo Service từ C# Class                  │");
             Console.WriteLine("│ 5. Tạo Controller từ C# Class               │");
+            Console.WriteLine("├─────────────────────────────────────────────┤");
+            Console.WriteLine("│ 6. 🚀 TẠO TẤT CẢ (Chức năng 1-5 cùng lúc)   │");
+            Console.WriteLine("├─────────────────────────────────────────────┤");
+            Console.WriteLine("│ C. Thay đổi Class (Change Class Path)       │");
             Console.WriteLine("│ 0. Thoát                                    │");
             Console.WriteLine("└─────────────────────────────────────────────┘");
             Console.WriteLine();
         }
 
+        static string TruncateString(string input, int maxLength)
+        {
+            if (string.IsNullOrEmpty(input))
+                return "";
+
+            if (input.Length <= maxLength)
+                return input;
+
+            return input.Substring(0, maxLength - 3) + "...";
+        }
         static void GenerateCreateTableSql()
         {
             Console.Clear();
@@ -145,85 +327,20 @@ namespace AtinTool
 
             try
             {
-                // Hiển thị hướng dẫn
-                Console.WriteLine("Hướng dẫn:");
-                Console.WriteLine("- Nhập đường dẫn đến file C# chứa class (ví dụ: C:\\MyProject\\Models\\User.cs)");
-                Console.WriteLine("- Hoặc nhập tên class nếu nó có trong assembly hiện tại");
+                if (_globalClassInfo == null)
+                {
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
+                    return;
+                }
+
+                DisplayCurrentClassInfo();
                 Console.WriteLine();
 
-                Console.WriteLine("Chọn phương thức:");
-                Console.WriteLine("1. Nhập đường dẫn file C# (.cs)");
-                Console.WriteLine("2. Nhập tên class trong assembly");
-                Console.Write("Lựa chọn (1 hoặc 2): ");
-
-                string? methodChoice = Console.ReadLine();
-                Type? targetType = null;
-                string? actualClassName = null;
-
-                if (methodChoice == "1")
+                // Create dynamic type from global class info
+                var targetType = DynamicTypeBuilder.CreateTypeFromClassInfo(_globalClassInfo);
+                if (targetType == null)
                 {
-                    Console.Write("Nhập đường dẫn file C#: ");
-                    string? filePath = Console.ReadLine();
-
-                    if (string.IsNullOrEmpty(filePath))
-                    {
-                        Console.WriteLine("Đường dẫn file không được để trống!");
-                        return;
-                    }
-
-                    if (!File.Exists(filePath))
-                    {
-                        Console.WriteLine($"File không tồn tại: {filePath}");
-                        return;
-                    }
-
-                    if (!filePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                    {
-                        Console.WriteLine("File phải có extension .cs");
-                        return;
-                    }
-
-                    // Parse class from file
-                    var classInfo = CSharpFileParser.ParseClassFromFile(filePath);
-                    if (classInfo == null)
-                    {
-                        Console.WriteLine("Không thể phân tích class từ file này!");
-                        return;
-                    }
-
-                    Console.WriteLine($"Đã tìm thấy class: {classInfo.Name}");
-                    Console.WriteLine($"Namespace: {classInfo.Namespace}");
-                    Console.WriteLine($"Số properties: {classInfo.Properties.Count}");
-
-                    // Create dynamic type
-                    targetType = DynamicTypeBuilder.CreateTypeFromClassInfo(classInfo);
-                    actualClassName = classInfo.Name;
-                }
-                else if (methodChoice == "2")
-                {
-                    Console.Write("Nhập tên class: ");
-                    string? className = Console.ReadLine();
-
-                    if (string.IsNullOrEmpty(className))
-                    {
-                        Console.WriteLine("Tên class không được để trống!");
-                        return;
-                    }
-
-                    // Tìm type từ tên class
-                    targetType = FindTypeByName(className);
-                    actualClassName = className;
-
-                    if (targetType == null)
-                    {
-                        Console.WriteLine($"Không tìm thấy class '{className}'!");
-                        Console.WriteLine("Vui lòng kiểm tra lại tên class và đảm bảo assembly đã được load.");
-                        return;
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Lựa chọn không hợp lệ!");
+                    Console.WriteLine("❌ Không thể tạo type từ class info!");
                     return;
                 }
 
@@ -246,9 +363,11 @@ namespace AtinTool
                 // Generate SQL
                 string sql = PostgresSqlGenerator.GenerateCreateTableSql(
                     targetType,
-                    string.IsNullOrEmpty(tableName) ? null : tableName,
+                    string.IsNullOrEmpty(tableName) ? "" : tableName,
                     schemaName ?? "public",
-                    useSnakeCase); Console.WriteLine();
+                    useSnakeCase);
+
+                Console.WriteLine();
                 Console.WriteLine("=== KẾT QUẢ ===");
                 Console.WriteLine();
                 Console.WriteLine(sql);
@@ -260,7 +379,7 @@ namespace AtinTool
 
                 if (saveChoice == "y" || saveChoice == "yes")
                 {
-                    SaveSqlToFile(sql, actualClassName ?? targetType.Name);
+                    SaveSqlToFile(sql, _globalClassInfo.Name);
                 }
             }
             catch (Exception ex)
@@ -279,44 +398,17 @@ namespace AtinTool
 
             try
             {
-                // Bước 1: Nhập đường dẫn đến class
-                Console.WriteLine("Bước 1: Chọn source class");
-                Console.Write("Nhập đường dẫn file C# chứa class: ");
-                string? sourceFilePath = Console.ReadLine();
-
-                if (string.IsNullOrEmpty(sourceFilePath))
+                if (_globalClassInfo == null)
                 {
-                    Console.WriteLine("Đường dẫn file không được để trống!");
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
                     return;
                 }
 
-                if (!File.Exists(sourceFilePath))
-                {
-                    Console.WriteLine($"File không tồn tại: {sourceFilePath}");
-                    return;
-                }
-
-                if (!sourceFilePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("File phải có extension .cs");
-                    return;
-                }
-
-                // Parse class from file
-                var classInfo = CSharpFileParser.ParseClassFromFile(sourceFilePath);
-                if (classInfo == null)
-                {
-                    Console.WriteLine("Không thể phân tích class từ file này!");
-                    return;
-                }
-
-                Console.WriteLine($"✓ Đã tìm thấy class: {classInfo.Name}");
-                Console.WriteLine($"  Namespace: {classInfo.Namespace}");
-                Console.WriteLine($"  Số properties: {classInfo.Properties.Count}");
+                DisplayCurrentClassInfo();
                 Console.WriteLine();
 
-                // Bước 2: Nhập đường dẫn thư mục lưu DTOs
-                Console.WriteLine("Bước 2: Chọn thư mục đích");
+                // Bước 1: Nhập đường dẫn thư mục lưu DTOs
+                Console.WriteLine("Bước 1: Chọn thư mục đích");
                 Console.Write("Nhập đường dẫn thư mục để lưu DTOs: ");
                 string? outputDirectory = Console.ReadLine();
 
@@ -326,28 +418,28 @@ namespace AtinTool
                     return;
                 }
 
-                // Bước 3: Nhập namespace cho DTOs
+                // Bước 2: Nhập namespace cho DTOs
                 Console.WriteLine();
-                Console.WriteLine("Bước 3: Cấu hình namespace");
-                Console.Write($"Nhập namespace cho DTOs (mặc định: {classInfo.Namespace}.Dtos): ");
+                Console.WriteLine("Bước 2: Cấu hình namespace");
+                Console.Write($"Nhập namespace cho DTOs (mặc định: {_globalClassInfo.Namespace}.Dtos): ");
                 string? dtoNamespace = Console.ReadLine();
 
                 if (string.IsNullOrEmpty(dtoNamespace))
                 {
-                    dtoNamespace = $"{classInfo.Namespace}.Dtos";
+                    dtoNamespace = $"{_globalClassInfo.Namespace}.Dtos";
                 }
 
                 Console.WriteLine();
-                Console.WriteLine("Bước 4: Tạo DTOs...");
+                Console.WriteLine("Bước 3: Tạo DTOs...");
                 Console.WriteLine();
 
-                // Bước 4: Tạo 5 DTOs
-                DtoGenerator.GenerateAllDtos(classInfo, outputDirectory, dtoNamespace);
+                // Bước 3: Tạo 5 DTOs
+                DtoGenerator.GenerateAllDtos(_globalClassInfo, outputDirectory, dtoNamespace);
 
                 Console.WriteLine();
                 Console.WriteLine("=== HOÀN THÀNH ===");
-                Console.WriteLine($"Đã tạo thành công 5 DTOs cho class {classInfo.Name}");
-                Console.WriteLine($"Thư mức lưu: {outputDirectory}");
+                Console.WriteLine($"Đã tạo thành công 5 DTOs cho class {_globalClassInfo.Name}");
+                Console.WriteLine($"Thư mục lưu: {outputDirectory}");
             }
             catch (Exception ex)
             {
@@ -365,44 +457,17 @@ namespace AtinTool
 
             try
             {
-                // Bước 1: Nhập đường dẫn đến class
-                Console.WriteLine("Bước 1: Chọn source class");
-                Console.Write("Nhập đường dẫn file C# chứa class: ");
-                string? sourceFilePath = Console.ReadLine();
-
-                if (string.IsNullOrEmpty(sourceFilePath))
+                if (_globalClassInfo == null)
                 {
-                    Console.WriteLine("Đường dẫn file không được để trống!");
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
                     return;
                 }
 
-                if (!File.Exists(sourceFilePath))
-                {
-                    Console.WriteLine($"File không tồn tại: {sourceFilePath}");
-                    return;
-                }
-
-                if (!sourceFilePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("File phải có extension .cs");
-                    return;
-                }
-
-                // Parse class from file
-                var classInfo = CSharpFileParser.ParseClassFromFile(sourceFilePath);
-                if (classInfo == null)
-                {
-                    Console.WriteLine("Không thể phân tích class từ file này!");
-                    return;
-                }
-
-                Console.WriteLine($"✓ Đã tìm thấy class: {classInfo.Name}");
-                Console.WriteLine($"  Namespace: {classInfo.Namespace}");
-                Console.WriteLine($"  Số properties: {classInfo.Properties.Count}");
+                DisplayCurrentClassInfo();
                 Console.WriteLine();
 
-                // Bước 2: Nhập đường dẫn thư mục lưu Profile
-                Console.WriteLine("Bước 2: Chọn thư mục đích");
+                // Bước 1: Nhập đường dẫn thư mục lưu Profile
+                Console.WriteLine("Bước 1: Chọn thư mục đích");
                 Console.Write("Nhập đường dẫn thư mục để lưu Profile: ");
                 string? outputDirectory = Console.ReadLine();
 
@@ -412,29 +477,29 @@ namespace AtinTool
                     return;
                 }
 
-                // Bước 3: Cấu hình namespaces
+                // Bước 2: Cấu hình namespaces
                 Console.WriteLine();
-                Console.WriteLine("Bước 3: Cấu hình namespaces");
+                Console.WriteLine("Bước 2: Cấu hình namespaces");
 
                 Console.Write("Nhập namespace cho Profile (ví dụ: EPS.Service.Profiles): ");
                 string? profileNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(profileNamespace))
                 {
-                    profileNamespace = $"{classInfo.Namespace}.Profiles";
+                    profileNamespace = $"{_globalClassInfo.Namespace}.Profiles";
                 }
 
                 Console.Write("Nhập namespace của Entity (ví dụ: EPS.Data.Entities): ");
                 string? entityNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(entityNamespace))
                 {
-                    entityNamespace = classInfo.Namespace;
+                    entityNamespace = _globalClassInfo.Namespace;
                 }
 
                 Console.Write("Nhập namespace của DTOs (ví dụ: EPS.Service.Dtos): ");
                 string? dtoNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(dtoNamespace))
                 {
-                    dtoNamespace = $"{classInfo.Namespace}.Dtos";
+                    dtoNamespace = $"{_globalClassInfo.Namespace}.Dtos";
                 }
 
                 Console.WriteLine();
@@ -446,27 +511,27 @@ namespace AtinTool
                 bool useAdvancedProfile = profileTypeChoice == "2";
 
                 Console.WriteLine();
-                Console.WriteLine("Bước 4: Tạo AutoMapper Profile...");
+                Console.WriteLine("Bước 3: Tạo AutoMapper Profile...");
                 Console.WriteLine();
 
-                // Bước 4: Tạo Profile
+                // Bước 3: Tạo Profile
                 if (useAdvancedProfile)
                 {
-                    ProfileGenerator.GenerateProfileWithCustomMappings(classInfo, outputDirectory, profileNamespace, entityNamespace, dtoNamespace);
+                    ProfileGenerator.GenerateProfileWithCustomMappings(_globalClassInfo, outputDirectory, profileNamespace, entityNamespace, dtoNamespace);
                 }
                 else
                 {
-                    ProfileGenerator.GenerateProfile(classInfo, outputDirectory, profileNamespace, entityNamespace, dtoNamespace);
+                    ProfileGenerator.GenerateProfile(_globalClassInfo, outputDirectory, profileNamespace, entityNamespace, dtoNamespace);
                 }
 
                 Console.WriteLine();
                 Console.WriteLine("=== HOÀN THÀNH ===");
-                Console.WriteLine($"Đã tạo thành công AutoMapper Profile cho class {classInfo.Name}");
+                Console.WriteLine($"Đã tạo thành công AutoMapper Profile cho class {_globalClassInfo.Name}");
                 Console.WriteLine($"Thư mục lưu: {outputDirectory}");
                 Console.WriteLine();
                 Console.WriteLine("Profile bao gồm:");
-                Console.WriteLine($"  - {classInfo.Name.Replace("SMF_", "")}DtoToEntity: Mapping từ DTOs sang Entity");
-                Console.WriteLine($"  - {classInfo.Name.Replace("SMF_", "")}EntityToDto: Mapping từ Entity sang DTOs");
+                Console.WriteLine($"  - {_globalClassInfo.Name.Replace("SMF_", "")}DtoToEntity: Mapping từ DTOs sang Entity");
+                Console.WriteLine($"  - {_globalClassInfo.Name.Replace("SMF_", "")}EntityToDto: Mapping từ Entity sang DTOs");
             }
             catch (Exception ex)
             {
@@ -484,44 +549,17 @@ namespace AtinTool
 
             try
             {
-                // Bước 1: Nhập đường dẫn đến class
-                Console.WriteLine("Bước 1: Chọn source class");
-                Console.Write("Nhập đường dẫn file C# chứa class: ");
-                string? sourceFilePath = Console.ReadLine();
-
-                if (string.IsNullOrEmpty(sourceFilePath))
+                if (_globalClassInfo == null)
                 {
-                    Console.WriteLine("Đường dẫn file không được để trống!");
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
                     return;
                 }
 
-                if (!File.Exists(sourceFilePath))
-                {
-                    Console.WriteLine($"File không tồn tại: {sourceFilePath}");
-                    return;
-                }
-
-                if (!sourceFilePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("File phải có extension .cs");
-                    return;
-                }
-
-                // Parse class from file
-                var classInfo = CSharpFileParser.ParseClassFromFile(sourceFilePath);
-                if (classInfo == null)
-                {
-                    Console.WriteLine("Không thể phân tích class từ file này!");
-                    return;
-                }
-
-                Console.WriteLine($"✓ Đã tìm thấy class: {classInfo.Name}");
-                Console.WriteLine($"  Namespace: {classInfo.Namespace}");
-                Console.WriteLine($"  Số properties: {classInfo.Properties.Count}");
+                DisplayCurrentClassInfo();
                 Console.WriteLine();
 
-                // Bước 2: Nhập đường dẫn thư mục lưu Service
-                Console.WriteLine("Bước 2: Chọn thư mục đích");
+                // Bước 1: Nhập đường dẫn thư mục lưu Service
+                Console.WriteLine("Bước 1: Chọn thư mục đích");
                 Console.Write("Nhập đường dẫn thư mục để lưu Service: ");
                 string? outputDirectory = Console.ReadLine();
 
@@ -531,36 +569,36 @@ namespace AtinTool
                     return;
                 }
 
-                // Bước 3: Cấu hình namespaces
+                // Bước 2: Cấu hình namespaces
                 Console.WriteLine();
-                Console.WriteLine("Bước 3: Cấu hình namespaces");
+                Console.WriteLine("Bước 2: Cấu hình namespaces");
 
                 Console.Write("Nhập namespace cho Service (ví dụ: EPS.Service): ");
                 string? serviceNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(serviceNamespace))
                 {
-                    serviceNamespace = $"{classInfo.Namespace}.Service";
+                    serviceNamespace = $"{_globalClassInfo.Namespace}.Service";
                 }
 
                 Console.Write("Nhập namespace của Entity (ví dụ: EPS.Data.Entities): ");
                 string? entityNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(entityNamespace))
                 {
-                    entityNamespace = classInfo.Namespace;
+                    entityNamespace = _globalClassInfo.Namespace;
                 }
 
                 Console.Write("Nhập namespace của DTOs (ví dụ: EPS.Service.Dtos): ");
                 string? dtoNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(dtoNamespace))
                 {
-                    dtoNamespace = $"{classInfo.Namespace}.Dtos";
+                    dtoNamespace = $"{_globalClassInfo.Namespace}.Dtos";
                 }
 
                 Console.Write("Nhập namespace của Data (ví dụ: EPS.Data): ");
                 string? dataNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(dataNamespace))
                 {
-                    dataNamespace = $"{classInfo.Namespace}.Data";
+                    dataNamespace = $"{_globalClassInfo.Namespace}.Data";
                 }
 
                 Console.WriteLine();
@@ -572,26 +610,26 @@ namespace AtinTool
                 bool useInterface = serviceTypeChoice == "2";
 
                 Console.WriteLine();
-                Console.WriteLine("Bước 4: Tạo Service...");
+                Console.WriteLine("Bước 3: Tạo Service...");
                 Console.WriteLine();
 
-                // Bước 4: Tạo Service
+                // Bước 3: Tạo Service
                 if (useInterface)
                 {
-                    ServiceGenerator.GenerateServiceWithInterface(classInfo, outputDirectory, serviceNamespace, entityNamespace, dtoNamespace, dataNamespace);
+                    ServiceGenerator.GenerateServiceWithInterface(_globalClassInfo, outputDirectory, serviceNamespace, entityNamespace, dtoNamespace, dataNamespace);
                 }
                 else
                 {
-                    ServiceGenerator.GenerateService(classInfo, outputDirectory, serviceNamespace, entityNamespace, dtoNamespace, dataNamespace);
+                    ServiceGenerator.GenerateService(_globalClassInfo, outputDirectory, serviceNamespace, entityNamespace, dtoNamespace, dataNamespace);
                 }
 
                 Console.WriteLine();
                 Console.WriteLine("=== HOÀN THÀNH ===");
-                Console.WriteLine($"Đã tạo thành công Service cho class {classInfo.Name}");
+                Console.WriteLine($"Đã tạo thành công Service cho class {_globalClassInfo.Name}");
                 Console.WriteLine($"Thư mục lưu: {outputDirectory}");
                 Console.WriteLine();
 
-                var baseName = classInfo.Name.Replace("SMF_", "");
+                var baseName = _globalClassInfo.Name.Replace("SMF_", "");
                 if (useInterface)
                 {
                     Console.WriteLine("Service bao gồm:");
@@ -626,44 +664,17 @@ namespace AtinTool
 
             try
             {
-                // Bước 1: Nhập đường dẫn đến class
-                Console.WriteLine("Bước 1: Chọn source class");
-                Console.Write("Nhập đường dẫn file C# chứa class: ");
-                string? sourceFilePath = Console.ReadLine();
-
-                if (string.IsNullOrEmpty(sourceFilePath))
+                if (_globalClassInfo == null)
                 {
-                    Console.WriteLine("Đường dẫn file không được để trống!");
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
                     return;
                 }
 
-                if (!File.Exists(sourceFilePath))
-                {
-                    Console.WriteLine($"File không tồn tại: {sourceFilePath}");
-                    return;
-                }
-
-                if (!sourceFilePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-                {
-                    Console.WriteLine("File phải có extension .cs");
-                    return;
-                }
-
-                // Parse class from file
-                var classInfo = CSharpFileParser.ParseClassFromFile(sourceFilePath);
-                if (classInfo == null)
-                {
-                    Console.WriteLine("Không thể phân tích class từ file này!");
-                    return;
-                }
-
-                Console.WriteLine($"✓ Đã tìm thấy class: {classInfo.Name}");
-                Console.WriteLine($"  Namespace: {classInfo.Namespace}");
-                Console.WriteLine($"  Số properties: {classInfo.Properties.Count}");
+                DisplayCurrentClassInfo();
                 Console.WriteLine();
 
-                // Bước 2: Nhập đường dẫn thư mục lưu Controller
-                Console.WriteLine("Bước 2: Chọn thư mục đích");
+                // Bước 1: Nhập đường dẫn thư mục lưu Controller
+                Console.WriteLine("Bước 1: Chọn thư mục đích");
                 Console.Write("Nhập đường dẫn thư mục để lưu Controller: ");
                 string? outputDirectory = Console.ReadLine();
 
@@ -673,45 +684,45 @@ namespace AtinTool
                     return;
                 }
 
-                // Bước 3: Cấu hình namespaces
+                // Bước 2: Cấu hình namespaces
                 Console.WriteLine();
-                Console.WriteLine("Bước 3: Cấu hình namespaces");
+                Console.WriteLine("Bước 2: Cấu hình namespaces");
 
                 Console.Write("Nhập namespace cho Controller (ví dụ: EPS.API.Controllers): ");
                 string? controllerNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(controllerNamespace))
                 {
-                    controllerNamespace = $"{classInfo.Namespace}.Controllers";
+                    controllerNamespace = $"{_globalClassInfo.Namespace}.Controllers";
                 }
 
                 Console.Write("Nhập namespace của Service (ví dụ: EPS.Service): ");
                 string? serviceNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(serviceNamespace))
                 {
-                    serviceNamespace = $"{classInfo.Namespace}.Service";
+                    serviceNamespace = $"{_globalClassInfo.Namespace}.Service";
                 }
 
                 Console.Write("Nhập namespace của DTOs (ví dụ: EPS.Service.Dtos): ");
                 string? dtoNamespace = Console.ReadLine();
                 if (string.IsNullOrEmpty(dtoNamespace))
                 {
-                    dtoNamespace = $"{classInfo.Namespace}.Dtos";
+                    dtoNamespace = $"{_globalClassInfo.Namespace}.Dtos";
                 }
 
                 Console.WriteLine();
-                Console.WriteLine("Bước 4: Tạo Controller...");
+                Console.WriteLine("Bước 3: Tạo Controller...");
                 Console.WriteLine();
 
-                // Bước 4: Tạo Controller
-                ControllerGenerator.GenerateController(classInfo, outputDirectory, controllerNamespace, serviceNamespace, dtoNamespace);
+                // Bước 3: Tạo Controller
+                ControllerGenerator.GenerateController(_globalClassInfo, outputDirectory, controllerNamespace, serviceNamespace, dtoNamespace);
 
                 Console.WriteLine();
                 Console.WriteLine("=== HOÀN THÀNH ===");
-                Console.WriteLine($"Đã tạo thành công Controller cho class {classInfo.Name}");
+                Console.WriteLine($"Đã tạo thành công Controller cho class {_globalClassInfo.Name}");
                 Console.WriteLine($"Thư mục lưu: {outputDirectory}");
                 Console.WriteLine();
 
-                var baseName = classInfo.Name.Replace("SMF_", "");
+                var baseName = _globalClassInfo.Name.Replace("SMF_", "");
                 Console.WriteLine($"Controller: {baseName}Controller.cs");
                 Console.WriteLine();
                 Console.WriteLine("Các action được tạo:");
@@ -767,6 +778,236 @@ namespace AtinTool
             }
 
             return null;
+        }
+
+        static void DisplayCurrentClassInfo()
+        {
+            if (_globalClassInfo != null)
+            {
+                Console.WriteLine($"📁 Sử dụng class: {_globalClassInfo.Name} (📂 {Path.GetFileName(_globalClassPath ?? "")})");
+            }
+        }
+
+        static void GenerateAllInOne()
+        {
+            Console.Clear();
+            Console.WriteLine("=== 🚀 TẠO TẤT CẢ - FULL STACK GENERATOR ===");
+            Console.WriteLine();
+
+            try
+            {
+                if (_globalClassInfo == null)
+                {
+                    Console.WriteLine("❌ Không có thông tin class. Vui lòng khởi động lại ứng dụng.");
+                    return;
+                }
+
+                DisplayCurrentClassInfo();
+                Console.WriteLine();
+                Console.WriteLine("🎯 Chức năng này sẽ tạo tất cả các file cần thiết cho Full Stack Development:");
+                Console.WriteLine("   1️⃣ CREATE TABLE SQL Script");
+                Console.WriteLine("   2️⃣ DTOs (5 files: Create, Update, Detail, Grid, GridPaging)");
+                Console.WriteLine("   3️⃣ AutoMapper Profile");
+                Console.WriteLine("   4️⃣ Service Layer");
+                Console.WriteLine("   5️⃣ API Controller");
+                Console.WriteLine();
+
+                // Bước 1: Cấu hình thư mục gốc
+                Console.WriteLine("📂 BƯỚC 1: Thiết lập thư mục dự án");
+                Console.Write("Nhập đường dẫn thư mục gốc của dự án: ");
+                string? projectRoot = Console.ReadLine();
+
+                if (string.IsNullOrEmpty(projectRoot))
+                {
+                    Console.WriteLine("❌ Đường dẫn thư mục không được để trống!");
+                    return;
+                }
+
+                if (!Directory.Exists(projectRoot))
+                {
+                    Console.WriteLine("❌ Thư mục không tồn tại!");
+                    Console.Write("Bạn có muốn tạo thư mục này? (y/n): ");
+                    if (Console.ReadLine()?.ToLower() == "y")
+                    {
+                        Directory.CreateDirectory(projectRoot);
+                        Console.WriteLine("✅ Đã tạo thư mục thành công!");
+                    }
+                    else
+                    {
+                        return;
+                    }
+                }
+
+                // Bước 2: Cấu hình namespaces
+                Console.WriteLine();
+                Console.WriteLine("📦 BƯỚC 2: Cấu hình Namespaces");
+
+                Console.Write($"Base namespace (mặc định: {_globalClassInfo.Namespace}): ");
+                string? baseNamespace = Console.ReadLine();
+                if (string.IsNullOrEmpty(baseNamespace))
+                    baseNamespace = _globalClassInfo.Namespace;
+
+                string entityNamespace = baseNamespace;
+                string dtoNamespace = $"{baseNamespace}.Dtos";
+                string profileNamespace = $"{baseNamespace}.Profiles";
+                string serviceNamespace = $"{baseNamespace}.Services";
+                string controllerNamespace = $"{baseNamespace}.Controllers";
+                string dataNamespace = $"{baseNamespace}.Data";
+
+                Console.WriteLine($"   📋 Entity: {entityNamespace}");
+                Console.WriteLine($"   📋 DTOs: {dtoNamespace}");
+                Console.WriteLine($"   📋 Profiles: {profileNamespace}");
+                Console.WriteLine($"   📋 Services: {serviceNamespace}");
+                Console.WriteLine($"   📋 Controllers: {controllerNamespace}");
+                Console.WriteLine($"   📋 Data: {dataNamespace}");
+
+                // Bước 3: Cấu hình SQL
+                Console.WriteLine();
+                Console.WriteLine("🗃️ BƯỚC 3: Cấu hình SQL");
+                Console.Write("Schema name (mặc định: public): ");
+                string? schemaName = Console.ReadLine();
+                if (string.IsNullOrEmpty(schemaName))
+                    schemaName = "public";
+
+                Console.WriteLine("Chọn naming convention:");
+                Console.WriteLine("1. PascalCase (CardName -> \"CardName\")");
+                Console.WriteLine("2. snake_case (CardName -> card_name)");
+                Console.Write("Lựa chọn (1 hoặc 2, mặc định: 2): ");
+                string? namingChoice = Console.ReadLine();
+                bool useSnakeCase = namingChoice != "1";
+
+                // Tạo structure thư mục
+                var folders = new Dictionary<string, string>
+                {
+                    ["SQL"] = Path.Combine(projectRoot, "SQL"),
+                    ["DTOs"] = Path.Combine(projectRoot, "DTOs"),
+                    ["Profiles"] = Path.Combine(projectRoot, "Profiles"),
+                    ["Services"] = Path.Combine(projectRoot, "Services"),
+                    ["Controllers"] = Path.Combine(projectRoot, "Controllers")
+                };
+
+                Console.WriteLine();
+                Console.WriteLine("📁 BƯỚC 4: Tạo cấu trúc thư mục...");
+                foreach (var folder in folders)
+                {
+                    Directory.CreateDirectory(folder.Value);
+                    Console.WriteLine($"   ✅ {folder.Key}: {folder.Value}");
+                }
+
+                Console.WriteLine();
+                Console.WriteLine("⚡ BƯỚC 5: Bắt đầu generate files...");
+                Console.WriteLine();
+
+                // Progress tracking
+                int currentStep = 1;
+                int totalSteps = 5;
+
+                // 1. Generate SQL
+                Console.WriteLine($"[{currentStep}/{totalSteps}] 🗃️ Tạo CREATE TABLE SQL...");
+                try
+                {
+                    var targetType = DynamicTypeBuilder.CreateTypeFromClassInfo(_globalClassInfo);
+                    if (targetType != null)
+                    {
+                        string sql = PostgresSqlGenerator.GenerateCreateTableSql(
+                            targetType, "", schemaName, useSnakeCase);
+
+                        string sqlFile = Path.Combine(folders["SQL"], $"CreateTable_{_globalClassInfo.Name}.sql");
+                        File.WriteAllText(sqlFile, sql);
+                        Console.WriteLine($"   ✅ SQL: {Path.GetFileName(sqlFile)}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"   ❌ SQL Error: {ex.Message}");
+                }
+                currentStep++;
+
+                // 2. Generate DTOs
+                Console.WriteLine($"[{currentStep}/{totalSteps}] 📝 Tạo DTOs...");
+                try
+                {
+                    DtoGenerator.GenerateAllDtos(_globalClassInfo, folders["DTOs"], dtoNamespace);
+                    Console.WriteLine($"   ✅ DTOs: 5 files created");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"   ❌ DTOs Error: {ex.Message}");
+                }
+                currentStep++;
+
+                // 3. Generate Profile
+                Console.WriteLine($"[{currentStep}/{totalSteps}] 🔄 Tạo AutoMapper Profile...");
+                try
+                {
+                    ProfileGenerator.GenerateProfile(_globalClassInfo, folders["Profiles"],
+                        profileNamespace, entityNamespace, dtoNamespace);
+                    Console.WriteLine($"   ✅ Profile: {_globalClassInfo.Name.Replace("SMF_", "")}Profile.cs");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"   ❌ Profile Error: {ex.Message}");
+                }
+                currentStep++;
+
+                // 4. Generate Service
+                Console.WriteLine($"[{currentStep}/{totalSteps}] ⚙️ Tạo Service...");
+                try
+                {
+                    ServiceGenerator.GenerateService(_globalClassInfo, folders["Services"],
+                        serviceNamespace, entityNamespace, dtoNamespace, dataNamespace);
+                    Console.WriteLine($"   ✅ Service: {_globalClassInfo.Name.Replace("SMF_", "")}Service.cs");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"   ❌ Service Error: {ex.Message}");
+                }
+                currentStep++;
+
+                // 5. Generate Controller
+                Console.WriteLine($"[{currentStep}/{totalSteps}] 🎮 Tạo Controller...");
+                try
+                {
+                    ControllerGenerator.GenerateController(_globalClassInfo, folders["Controllers"],
+                        controllerNamespace, serviceNamespace, dtoNamespace);
+                    Console.WriteLine($"   ✅ Controller: {_globalClassInfo.Name.Replace("SMF_", "")}Controller.cs");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"   ❌ Controller Error: {ex.Message}");
+                }
+
+                // Summary
+                Console.WriteLine();
+                Console.WriteLine("🎉 === HOÀN THÀNH FULL STACK GENERATION ===");
+                Console.WriteLine();
+                Console.WriteLine($"📂 Thư mục dự án: {projectRoot}");
+                Console.WriteLine($"🏷️  Class: {_globalClassInfo.Name}");
+                Console.WriteLine($"📦 Base Namespace: {baseNamespace}");
+                Console.WriteLine();
+                Console.WriteLine("📋 FILES CREATED:");
+                Console.WriteLine($"   🗃️ SQL: CreateTable_{_globalClassInfo.Name}.sql");
+                Console.WriteLine($"   📝 DTOs: 5 files (Create, Update, Detail, Grid, GridPaging)");
+                Console.WriteLine($"   🔄 Profile: {_globalClassInfo.Name.Replace("SMF_", "")}Profile.cs");
+                Console.WriteLine($"   ⚙️ Service: {_globalClassInfo.Name.Replace("SMF_", "")}Service.cs");
+                Console.WriteLine($"   🎮 Controller: {_globalClassInfo.Name.Replace("SMF_", "")}Controller.cs");
+                Console.WriteLine();
+                Console.WriteLine("🚀 Dự án Full Stack đã sẵn sàng để sử dụng!");
+                Console.WriteLine();
+                Console.WriteLine("💡 NEXT STEPS:");
+                Console.WriteLine("   1. Copy SQL script vào database");
+                Console.WriteLine("   2. Add generated files vào project");
+                Console.WriteLine("   3. Register AutoMapper profile");
+                Console.WriteLine("   4. Register Service trong DI container");
+                Console.WriteLine("   5. Test API endpoints");
+
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Lỗi: {ex.Message}");
+                Console.WriteLine("Chi tiết lỗi:");
+                Console.WriteLine(ex.ToString());
+            }
         }
 
         static void SaveSqlToFile(string sql, string className)

@@ -103,25 +103,46 @@ namespace AtinTool.Helper
             if (string.IsNullOrEmpty(postgresType))
                 return null;
 
-            var definition = new StringBuilder($"{columnName} {postgresType}");
-
             // Check for custom attributes
             var isPrimaryKey = property.GetCustomAttribute<PrimaryKeyAttribute>() != null;
             var isRequired = property.GetCustomAttribute<RequiredAttribute>() != null;
             var maxLength = property.GetCustomAttribute<MaxLengthAttribute>();
             var defaultValue = property.GetCustomAttribute<DefaultValueAttribute>();
 
+            // Check if this is likely an ID column (primary key with integer type)
+            var isIdColumn = (property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase) ||
+                             property.Name.EndsWith("Id", StringComparison.OrdinalIgnoreCase)) &&
+                            (property.PropertyType == typeof(int) || property.PropertyType == typeof(int?) ||
+                             property.PropertyType == typeof(long) || property.PropertyType == typeof(long?));
+
+            // Use SERIAL for ID columns that are integers
+            if (isIdColumn && (postgresType == "INTEGER" || postgresType == "BIGINT"))
+            {
+                var serialType = postgresType == "BIGINT" ? "BIGSERIAL" : "SERIAL";
+                var definition = new StringBuilder($"{columnName} {serialType}");
+
+                // Primary key for ID columns
+                if (isPrimaryKey || property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase))
+                {
+                    definition.Append(" PRIMARY KEY");
+                }
+
+                return definition.ToString();
+            }
+
+            var normalDefinition = new StringBuilder($"{columnName} {postgresType}");
+
             // Handle VARCHAR with max length
             if (postgresType == "TEXT" && maxLength != null)
             {
-                definition.Clear();
-                definition.Append($"{columnName} VARCHAR({maxLength.Length})");
+                normalDefinition.Clear();
+                normalDefinition.Append($"{columnName} VARCHAR({maxLength.Length})");
             }
 
             // Primary key
             if (isPrimaryKey)
             {
-                definition.Append(" PRIMARY KEY");
+                normalDefinition.Append(" PRIMARY KEY");
             }
 
             // NOT NULL constraint
@@ -131,16 +152,16 @@ namespace AtinTool.Helper
 
             if (!isNullable || isRequired || isPrimaryKey)
             {
-                definition.Append(" NOT NULL");
+                normalDefinition.Append(" NOT NULL");
             }
 
             // Default value
             if (defaultValue != null)
             {
-                definition.Append($" DEFAULT {FormatDefaultValue(defaultValue.Value)}");
+                normalDefinition.Append($" DEFAULT {FormatDefaultValue(defaultValue.Value)}");
             }
 
-            return definition.ToString();
+            return normalDefinition.ToString();
         }
 
         private static string GetPostgresType(PropertyInfo property)
